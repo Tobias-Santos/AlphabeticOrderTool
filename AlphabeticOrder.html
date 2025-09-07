@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ordenar palavras (JS puro)</title>
+  <style>
+    :root { --bg:#0b0b0c; --card:#121216; --muted:#9aa3b2; --text:#e6e8ee; --accent:#4f8cff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, 'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans'; color: var(--text); background: radial-gradient(1200px 600px at 10% -10%, #1a1b22 0, #0b0b0c 60%); }
+    .wrap { max-width: 900px; margin: 40px auto; padding: 16px; }
+    .card { background: var(--card); border: 1px solid #1f2330; border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    h1 { margin: 0 0 12px; font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+    p { margin: 0 0 16px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+    textarea { width: 100%; height: 300px; resize: vertical; border-radius: 12px; padding: 12px; background: #0e1116; color: var(--text); border: 1px solid #252a36; outline: none; }
+    textarea[readonly] { background: #0c0f14; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { cursor: pointer; border: 1px solid #2a3344; background: #121826; color: var(--text); border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: transparent; color: white; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .footer { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px; }
+    .checkbox { display:flex; align-items:center; gap:8px; font-size:14px; color: var(--muted); }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Ordenar palavras (alfabética) – JS puro</h1>
+      <p>Cole a sua lista (uma palavra por linha) e clique em <strong>Ordenar</strong>. A ordenação usa <code>localeCompare</code> com <em>pt-BR</em> e ignora maiúsculas/minúsculas.</p>
+      <div class="grid">
+        <div>
+          <label for="in" class="small">Entrada</label>
+          <textarea id="in" placeholder="Exemplo:\nBanana\nmaçã\nAbacate\nlaranja\nPêra"></textarea>
+          <div class="footer">
+            <div class="checkbox">
+              <input type="checkbox" id="trimEmpty" checked />
+              <label for="trimEmpty">Remover linhas em branco</label>
+            </div>
+            <div class="checkbox">
+              <input type="checkbox" id="dedupe" />
+              <label for="dedupe">Remover duplicadas (opcional)</label>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="out" class="small">Saída</label>
+          <textarea id="out" readonly placeholder="Resultado aparecerá aqui…"></textarea>
+          <div class="row">
+            <button id="copy">Copiar</button>
+            <button id="download">Baixar .txt</button>
+          </div>
+          <div class="hint">Dica: você também pode pressionar <kbd>Ctrl/Cmd + Enter</kbd> para ordenar.</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="sort">Ordenar</button>
+        <button id="clear">Limpar</button>
+        <button id="swap">Trocar (enviar saída para entrada)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const input = $('#in');
+    const output = $('#out');
+    const trimEmpty = $('#trimEmpty');
+    const dedupe = $('#dedupe');
+
+    function normalizeLines(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim());
+      let items = trimEmpty.checked ? lines.filter(Boolean) : lines;
+      if (dedupe.checked) {
+        const set = new Set();
+        items = items.filter(l => { const key = l.toLocaleLowerCase('pt-BR'); if (set.has(key)) return false; set.add(key); return true; });
+      }
+      return items;
+    }
+
+    function sortNow() {
+      const items = normalizeLines(input.value);
+      items.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+      output.value = items.join('\n');
+      output.scrollTop = 0;
+    }
+
+    $('#sort').addEventListener('click', sortNow);
+    $('#clear').addEventListener('click', () => { input.value = ''; output.value = ''; input.focus(); });
+    $('#swap').addEventListener('click', () => { input.value = output.value; output.value = ''; input.focus(); });
+
+    $('#copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(output.value); btnFlash('#copy'); } catch (e) { alert('Falha ao copiar: ' + e.message); }
+    });
+
+    $('#download').addEventListener('click', () => {
+      const blob = new Blob([output.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'lista-ordenada.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sortNow(); }
+    });
+
+    function btnFlash(sel) {
+      const el = document.querySelector(sel);
+      const old = el.textContent; el.textContent = 'Copiado!';
+      setTimeout(() => el.textContent = old, 900);
+    }
+  </script>
+</body>
+</html>
